@@ -1,0 +1,78 @@
+# A resale marketplace's workspace as code (spec section 28). Apply from CI:
+#   NET_API_TOKEN=... NET_ORG=<org id> net apply examples/marketplace/bivrotha.yaml --api https://app.bivrotha.com/api/v1 --yes
+# `net plan` with the same arguments shows the diff without changing anything.
+properties:
+  - name: seller-app
+  - name: shop
+
+sources:
+  - name: seller-server
+    tags: [seller, server]
+  - name: shop-web
+    tags: [buyer, web]
+
+schemas:
+  - name: listing_created
+    jsonSchema:
+      type: object
+      required: [listing_id]
+      properties:
+        listing_id: { type: string }
+        category: { type: string }
+        brand: { type: string }
+        price: { type: number }
+  - name: crosspost_sent
+    jsonSchema:
+      type: object
+      required: [listing_id, marketplace]
+      properties:
+        listing_id: { type: string }
+        marketplace: { type: string }
+  - name: sale_recorded
+    jsonSchema:
+      type: object
+      required: [listing_id, total, currency]
+      properties:
+        listing_id: { type: string }
+        marketplace: { type: string }
+        total: { type: number }
+        currency: { type: string }
+  - name: item_viewed
+    jsonSchema:
+      type: object
+      required: [item_id]
+      properties:
+        item_id: { type: string }
+        category: { type: string }
+        brand: { type: string }
+        size: { type: string }
+        price: { type: number }
+
+audiences:
+  # Definition AST v2 (app/src/features/audiences/ast.ts, mirrored from the engine's bv-segment).
+  - name: trialing-sellers
+    purpose: personalization
+    kMin: 50
+    definition:
+      version: 2
+      root:
+        op: and
+        children:
+          - op: leaf
+            predicate: { type: event, name: plan_started, where: [{ path: trial, op: eq, value: true }], op: gte, count: 1, window_days: 30 }
+          - op: not
+            child:
+              op: leaf
+              predicate: { type: event, name: plan_cancelled, where: [], op: gte, count: 1, window_days: 30 }
+  - name: sneaker-buyers
+    purpose: personalization
+    kMin: 50
+    definition:
+      version: 2
+      root:
+        op: or
+        children:
+          - op: leaf
+            predicate: { type: trait, path: brands, op: contains, value: Nike }
+          - op: leaf
+            predicate: { type: event, name: item_viewed, where: [{ path: category, op: eq, value: sneakers }], op: gte, count: 3, window_days: 14 }
