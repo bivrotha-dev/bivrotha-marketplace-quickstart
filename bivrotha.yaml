@@ -34,6 +34,17 @@ schemas:
       properties:
         feature: { type: string }
 
+computedTraits:
+  # A group's own counter (MK-4): crossposts the store's listings made in 30 days, counted from the
+  # events that carry `group_id: storeId`. `unit: group` keeps it in the store's profile, not the
+  # seller's.
+  - name: crossposts_30d
+    event: crosspost_sent
+    agg: count
+    windowDays: 30
+    unit: group
+    groupKind: store
+
 audiences:
   # Definition AST v2 (app/src/features/audiences/ast.ts, mirrored from the engine's bv-segment).
   # Sellers who started a subscription in the last year and have not cancelled one.
@@ -73,3 +84,21 @@ audiences:
             predicate: { type: trait, path: brands, op: contains, value: Nike }
           - op: leaf
             predicate: { type: event, name: item_viewed, where: [{ path: category, op: eq, value: sneakers }], op: gte, count: 3, window_days: 14 }
+  # A store audience (MK-4): stores on the pro plan that crossposted at least 3 times in 30 days.
+  # `unit: group` evaluates the store's own profile: its traits (PUT /v1/groups/{storeId}) and its
+  # computed traits above. Members are stores (`GET /api/v1/audiences/{id}/members` lists groupId).
+  # The count is fixed: an audience compares a computed trait with a number, not with another trait.
+  - name: busy-pro-stores
+    purpose: personalization
+    kMin: 50
+    unit: group
+    groupKind: store
+    definition:
+      version: 2
+      root:
+        op: and
+        children:
+          - op: leaf
+            predicate: { type: trait, path: plan, op: eq, value: pro }
+          - op: leaf
+            predicate: { type: computed, name: crossposts_30d, op: gte, value: 3 }
