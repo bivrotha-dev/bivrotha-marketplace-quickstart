@@ -1,6 +1,8 @@
-# A resale marketplace's workspace as code (spec section 28). Apply from CI:
-#   NET_API_TOKEN=... NET_ORG=<org id> net apply examples/marketplace/bivrotha.yaml --api https://app.bivrotha.com/api/v1 --yes
-# `net plan` with the same arguments shows the diff without changing anything.
+# A resale marketplace's workspace as code. Apply from CI:
+#   BIVROTHA_TOKEN=... BIVROTHA_ORG=<org id> bivrotha apply examples/marketplace/bivrotha.yaml --api https://app.bivrotha.com/api/v1 --yes
+# `bivrotha plan` with the same arguments shows the diff without changing anything.
+# The model behind it (a person, a store as a group, a team member, the store's shoppers, a buyer
+# with no account): docs/guides/marketplaces.md.
 properties:
   - name: seller-app
   - name: shop
@@ -12,27 +14,30 @@ sources:
     tags: [buyer, web]
 
 schemas:
-  # The seller events (listing_created, listing_published, listing_updated, listing_price_changed,
-  # listing_relisted, listing_ended, listing_shared, listing_promoted, listing_sold and
-  # inventory_added) are in the standard vocabulary 1.2.0: the edge validates them without a schema
-  # of your own, and `crosspost_sent` and `sale_recorded` are accepted as aliases of
-  # `listing_published` and `listing_sold`. Install them into the registry with
-  # POST /api/v1/schemas/vocabulary when you want them in the dashboard. A listing's cost, net and
-  # fees are kept for analytics only unless you widen them with PUT /api/v1/schemas/settings.
-  - name: item_viewed
+  # Only the events that are not in the standard vocabulary need a schema here. The sign-up and
+  # subscription events (signup, subscription_started, subscription_cancelled), the seller events
+  # (listing_created, listing_published, listing_sold and the rest; `crosspost_sent` and
+  # `sale_recorded` are accepted as aliases) and the buyer events (searched, item_viewed,
+  # item_saved, offer_made, purchase) are standard: the edge validates them with no schema of your
+  # own, and prices are the money type. Install them into the registry with
+  # POST /api/v1/schemas/vocabulary when you want them in the dashboard.
+  - name: marketplace_connected
     jsonSchema:
       type: object
-      required: [item_id]
+      required: [marketplace]
       properties:
-        item_id: { type: string }
-        category: { type: string }
-        brand: { type: string }
-        size: { type: string }
-        price: { type: number }
+        marketplace: { type: string }
+  - name: feature_first_used
+    jsonSchema:
+      type: object
+      required: [feature]
+      properties:
+        feature: { type: string }
 
 audiences:
   # Definition AST v2 (app/src/features/audiences/ast.ts, mirrored from the engine's bv-segment).
-  - name: trialing-sellers
+  # Sellers who started a subscription in the last year and have not cancelled one.
+  - name: paying-sellers
     purpose: personalization
     kMin: 50
     definition:
@@ -41,11 +46,21 @@ audiences:
         op: and
         children:
           - op: leaf
-            predicate: { type: event, name: plan_started, where: [{ path: trial, op: eq, value: true }], op: gte, count: 1, window_days: 30 }
+            predicate: { type: event, name: subscription_started, where: [], op: gte, count: 1, window_days: 366 }
           - op: not
             child:
               op: leaf
-              predicate: { type: event, name: plan_cancelled, where: [], op: gte, count: 1, window_days: 30 }
+              predicate: { type: event, name: subscription_cancelled, where: [], op: gte, count: 1, window_days: 366 }
+  # Only if you run trials: sellers whose subscription_started carried `trial: true` in the last 30
+  # days. It stays empty when you send `trial: false` or no `trial`. Remove it otherwise.
+  - name: trialing-sellers
+    purpose: personalization
+    kMin: 50
+    definition:
+      version: 2
+      root:
+        op: leaf
+        predicate: { type: event, name: subscription_started, where: [{ path: trial, op: eq, value: true }], op: gte, count: 1, window_days: 30 }
   - name: sneaker-buyers
     purpose: personalization
     kMin: 50
