@@ -12,31 +12,13 @@ sources:
     tags: [buyer, web]
 
 schemas:
-  - name: listing_created
-    jsonSchema:
-      type: object
-      required: [listing_id]
-      properties:
-        listing_id: { type: string }
-        category: { type: string }
-        brand: { type: string }
-        price: { type: number }
-  - name: crosspost_sent
-    jsonSchema:
-      type: object
-      required: [listing_id, marketplace]
-      properties:
-        listing_id: { type: string }
-        marketplace: { type: string }
-  - name: sale_recorded
-    jsonSchema:
-      type: object
-      required: [listing_id, total, currency]
-      properties:
-        listing_id: { type: string }
-        marketplace: { type: string }
-        total: { type: number }
-        currency: { type: string }
+  # The seller events (listing_created, listing_published, listing_updated, listing_price_changed,
+  # listing_relisted, listing_ended, listing_shared, listing_promoted, listing_sold and
+  # inventory_added) are in the standard vocabulary 1.2.0: the edge validates them without a schema
+  # of your own, and `crosspost_sent` and `sale_recorded` are accepted as aliases of
+  # `listing_published` and `listing_sold`. Install them into the registry with
+  # POST /api/v1/schemas/vocabulary when you want them in the dashboard. A listing's cost, net and
+  # fees are kept for analytics only unless you widen them with PUT /api/v1/schemas/settings.
   - name: item_viewed
     jsonSchema:
       type: object
