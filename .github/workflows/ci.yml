@@ -1,0 +1,25 @@
+name: ci
+on:
+  push: { branches: [main, "ci/**"] }
+  pull_request:
+  schedule: [{ cron: "0 6 * * 1" }]
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The workspace file is the whole example (no package.json, nothing to install): it holds every
+      # block the README names.
+      - name: smoke
+        run: |
+          for key in properties sources schemas audiences; do
+            grep -q "^$key:" bivrotha.yaml
+          done
+  package-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node .github/check-links.mjs --package .
