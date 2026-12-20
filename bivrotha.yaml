@@ -24,6 +24,19 @@ schemas:
   # Whose interest an event builds is its interest context: the seller events are `sell` and
   # `inventory_added` is `source` by default, so what a seller lists never raises their buyer
   # interests. To change one, add `interestContext: buy|sell|source|none` to its schema.
+  - name: listing_created
+    interestContext: sell
+  - name: crosspost_sent
+    interestContext: sell
+  - name: sale_recorded
+    interestContext: none
+  - name: sourcing_checked
+    interestContext: source
+    jsonSchema:
+      type: object
+      required: [source]
+      properties:
+        source: { type: string }
   - name: marketplace_connected
     jsonSchema:
       type: object
