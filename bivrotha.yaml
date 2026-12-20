@@ -46,7 +46,7 @@ computedTraits:
     groupKind: store
 
 audiences:
-  # Definition AST v2 (app/src/features/audiences/ast.ts, mirrored from the engine's bv-segment).
+  # Definition AST v2 (mirrored from the engine's bv-segment).
   # Sellers who started a subscription in the last year and have not cancelled one.
   - name: paying-sellers
     purpose: personalization
